@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>今天吃什么 · 店内点餐</title>
+  <link rel="stylesheet" href="/static/style.css?v=1" />
+</head>
+<body>
+  <!-- 登录遮罩 -->
+  <div id="login-overlay" class="overlay hidden">
+    <div class="login-card">
+      <div class="login-icon">🍜</div>
+      <h1>今天吃什么</h1>
+      <p class="muted">请输入店内点餐口令</p>
+      <form id="login-form">
+        <input id="passcode-input" type="password" placeholder="输入口令" autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary btn-block">进入点餐</button>
+      </form>
+      <p id="login-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- 主应用 -->
+  <div id="app" class="app hidden">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="topbar-title">
+        <span class="logo">🍜</span>
+        <span id="page-title">菜单</span>
+      </div>
+      <button id="me-btn" class="me-pill" type="button">
+        <span class="me-dot" id="me-dot"></span>
+        <span id="me-name">选择我是谁</span>
+      </button>
+    </header>
+
+    <!-- 页面容器 -->
+    <main class="main-content">
+      <!-- Tab 1: 菜单 -->
+      <section id="tab-menu" class="tab-panel active">
+        <div class="menu-toolbar">
+          <input id="menu-search" type="search" class="search-input" placeholder="搜菜名或备注..." />
+          <label class="toggle-chip">
+            <input id="show-inactive-dishes" type="checkbox" />
+            <span>含停用</span>
+          </label>
+          <button id="add-dish-btn" class="btn btn-primary btn-sm" type="button">+ 加菜</button>
+        </div>
+        <div class="menu-layout">
+          <aside id="category-sidebar" class="category-sidebar"></aside>
+          <div id="dish-list" class="dish-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 点餐计划 -->
+      <section id="tab-order" class="tab-panel">
+        <div class="order-toolbar">
+          <div class="segmented">
+            <button id="view-week-btn" class="seg-btn active" type="button">按周看</button>
+            <button id="view-day-btn" class="seg-btn" type="button">按天看</button>
+          </div>
+          <button id="copy-summary-btn" class="btn btn-primary btn-sm" type="button">复制今日清单</button>
+        </div>
+
+        <!-- 按周视图 -->
+        <div id="week-view">
+          <div class="date-nav">
+            <button id="prev-week-btn" class="btn btn-ghost btn-sm" type="button">‹ 上周</button>
+            <button id="this-week-btn" class="btn btn-ghost btn-sm" type="button">本周</button>
+            <span id="week-range-label" class="date-nav-label"></span>
+            <button id="next-week-btn" class="btn btn-ghost btn-sm" type="button">下周 ›</button>
+          </div>
+          <p class="hint-bar">点任意格子选菜或修改备注，周一可一次排完整周。</p>
+          <div id="week-table-wrap" class="week-table-wrap"></div>
+        </div>
+
+        <!-- 按天视图 -->
+        <div id="day-view" class="hidden">
+          <div class="date-nav">
+            <button id="prev-day-btn" class="btn btn-ghost btn-sm" type="button">‹ 前一天</button>
+            <input id="day-picker" type="date" class="date-input" />
+            <button id="today-day-btn" class="btn btn-ghost btn-sm" type="button">今天</button>
+            <button id="next-day-btn" class="btn btn-ghost btn-sm" type="button">后一天 ›</button>
+          </div>
+          <div id="day-summary-box" class="card"></div>
+          <div id="day-members-box" class="card"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 幸运大转盘 -->
+      <section id="tab-wheel" class="tab-panel">
+        <div class="card wheel-controls">
+          <div class="control-row">
+            <label>只抽分类</label>
+            <select id="wheel-category">
+              <option value="">全部分类</option>
+            </select>
+          </div>
+          <div class="control-row">
+            <label class="checkbox-label">
+              <input id="wheel-exclude-recent" type="checkbox" />
+              <span>排除我最近 3 天吃过的</span>
+            </label>
+            <button id="wheel-shuffle-btn" class="btn btn-ghost btn-sm" type="button">换一批</button>
+          </div>
+          <div id="wheel-pool-info" class="muted small-text"></div>
+        </div>
+
+        <div class="wheel-stage">
+          <div class="wheel-pointer">▼</div>
+          <canvas id="wheel-canvas" width="320" height="320"></canvas>
+          <button id="wheel-spin-btn" class="wheel-center-btn" type="button">随便</button>
+        </div>
+        <p id="wheel-empty-tip" class="empty-tip hidden"></p>
+      </section>
+
+      <!-- Tab 4: 记录与统计 -->
+      <section id="tab-stats" class="tab-panel">
+        <div class="card stats-filter">
+          <div class="filter-grid">
+            <label>
+              <span>开始日期</span>
+              <input id="stats-from" type="date" />
+            </label>
+            <label>
+              <span>结束日期</span>
+              <input id="stats-to" type="date" />
+            </label>
+            <label>
+              <span>成员</span>
+              <select id="stats-member">
+                <option value="">全部成员</option>
+              </select>
+            </label>
+          </div>
+          <div class="filter-actions">
+            <button id="stats-3m-btn" class="btn btn-ghost btn-sm" type="button">近3个月</button>
+            <button id="stats-1m-btn" class="btn btn-ghost btn-sm" type="button">近30天</button>
+            <button id="stats-query-btn" class="btn btn-primary btn-sm" type="button">查询统计</button>
+          </div>
+          <p class="muted small-text" style="margin-top:6px;">统计仅包含今天及之前的日期</p>
+        </div>
+
+        <div id="stats-overview" class="stats-overview"></div>
+        <div id="stats-dishes" class="card"></div>
+        <div id="stats-daily" class="card"></div>
+        <div id="stats-orders" class="card"></div>
+      </section>
+    </main>
+
+    <!-- 底部 4 个标签 -->
+    <nav class="tabbar">
+      <button class="tabbar-item active" data-tab="menu" type="button">
+        <span class="tab-icon">📋</span>
+        <span>菜单</span>
+      </button>
+      <button class="tabbar-item" data-tab="order" type="button">
+        <span class="tab-icon">🗓️</span>
+        <span>点餐</span>
+      </button>
+      <button class="tabbar-item" data-tab="wheel" type="button">
+        <span class="tab-icon">🎡</span>
+        <span>转盘</span>
+      </button>
+      <button class="tabbar-item" data-tab="stats" type="button">
+        <span class="tab-icon">📊</span>
+        <span>统计</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 弹窗：我是谁 & 成员管理 -->
+  <div id="member-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="member-modal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>选择「我是谁」</h3>
+        <button class="icon-btn" data-close="member-modal" type="button">✕</button>
+      </div>
+      <div id="member-picker-list" class="member-picker-list"></div>
+      <hr class="divider" />
+      <form id="add-member-form" class="inline-form">
+        <input id="new-member-name" type="text" placeholder="新增小伙伴名字" required maxlength="20" />
+        <input id="new-member-color" type="color" value="#FF6B35" title="代表色" />
+        <button type="submit" class="btn btn-primary btn-sm">添加</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：新增/编辑菜品 -->
+  <div id="dish-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="dish-modal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="dish-modal-title">新增菜品</h3>
+        <button class="icon-btn" data-close="dish-modal" type="button">✕</button>
+      </div>
+      <form id="dish-form" class="stack-form">
+        <input type="hidden" id="dish-id" />
+        <label>
+          <span>菜品名称 *</span>
+          <input id="dish-name" type="text" placeholder="如：热干面" required maxlength="40" />
+        </label>
+        <label>
+          <span>分类</span>
+          <input id="dish-category" type="text" list="category-datalist" placeholder="如：粉面、米饭、快餐" maxlength="20" />
+          <datalist id="category-datalist">
+            <option value="粉面"></option>
+            <option value="米饭"></option>
+            <option value="快餐"></option>
+            <option value="小吃"></option>
+            <option value="饮品"></option>
+            <option value="其他"></option>
+          </datalist>
+        </label>
+        <label>
+          <span>文字说明 / 店铺备注（选填）</span>
+          <textarea id="dish-note" rows="2" placeholder="如：巷口老张家，可加酸豆角" maxlength="120"></textarea>
+        </label>
+        <div class="upload-field">
+          <span>配图（选填，自动压缩）</span>
+          <div class="upload-row">
+            <input id="dish-image-file" type="file" accept="image/*" />
+            <button id="dish-clear-img-btn" class="btn btn-ghost btn-sm hidden" type="button">清除图片</button>
+          </div>
+          <div id="dish-img-preview-wrap" class="img-preview-wrap hidden">
+            <img id="dish-img-preview" alt="菜品预览" />
+          </div>
+          <input type="hidden" id="dish-image-filename" />
+        </div>
+        <div class="modal-actions">
+          <button id="dish-toggle-active-btn" class="btn btn-danger hidden" type="button">停用菜品</button>
+          <button type="submit" class="btn btn-primary" style="flex:1;">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 弹窗：选菜点餐（点击周视图格子或日视图成员） -->
+  <div id="order-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="order-modal"></div>
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="modal-header">
+        <h3 id="order-modal-title">选菜</h3>
+        <button class="icon-btn" data-close="order-modal" type="button">✕</button>
+      </div>
+      <div class="order-modal-body">
+        <input id="order-dish-search" type="search" class="search-input" placeholder="搜索菜品..." />
+        <div id="order-dish-options" class="order-dish-options"></div>
+        <label class="remark-field">
+          <span>备注（选填，如：不要葱、微辣）</span>
+          <input id="order-remark-input" type="text" placeholder="如：不要葱" maxlength="60" />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="order-cancel-btn" class="btn btn-danger hidden" type="button">取消本餐</button>
+        <button id="order-save-btn" class="btn btn-primary" style="flex:1;" type="button">确认点餐</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：转盘中奖结果 -->
+  <div id="wheel-result-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="wheel-result-modal"></div>
+    <div class="modal-sheet center-sheet">
+      <div class="result-badge">🎉 命运的安排</div>
+      <h2 id="wheel-result-name"></h2>
+      <p id="wheel-result-note" class="muted"></p>
+      <label class="remark-field" style="text-align:left;width:100%;">
+        <span>顺便加个备注？（选填）</span>
+        <input id="wheel-result-remark" type="text" placeholder="如：不要香菜" maxlength="60" />
+      </label>
+      <div class="modal-actions" style="width:100%;">
+        <button class="btn btn-ghost" data-close="wheel-result-modal" type="button">再转一次</button>
+        <button id="wheel-confirm-eat-btn" class="btn btn-primary" style="flex:1;" type="button">就吃这个！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 弹窗：复制今日清单（含微信 HTTP 降级文本框） -->
+  <div id="copy-modal" class="modal hidden">
+    <div class="modal-backdrop" data-close="copy-modal"></div>
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="copy-modal-title">今日点餐清单</h3>
+        <button class="icon-btn" data-close="copy-modal" type="button">✕</button>
+      </div>
+      <div class="segmented" style="margin-bottom:10px;">
+        <button id="copy-mode-dish" class="seg-btn active" type="button">按菜品汇总</button>
+        <button id="copy-mode-member" class="seg-btn" type="button">按人列</button>
+      </div>
+      <textarea id="copy-textarea" class="copy-textarea" rows="8" readonly></textarea>
+      <div class="modal-actions">
+        <button id="copy-select-btn" class="btn btn-ghost" type="button">全选文本</button>
+        <button id="copy-exec-btn" class="btn btn-primary" style="flex:1;" type="button">一键复制</button>
+      </div>
+      <p class="muted small-text" style="margin-top:6px;">若微信拦截自动复制，点「全选文本」后长按复制即可。</p>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js?v=1"></script>
+</body>
+</html>

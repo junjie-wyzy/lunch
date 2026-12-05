@@ -1,0 +1,16 @@
+[Unit]
+Description=Lunch Order Web App (uWSGI)
+After=network.target
+
+[Service]
+Type=simple
+User=lunch
+Group=lunch
+WorkingDirectory=/opt/lunch
+EnvironmentFile=/opt/lunch/.env
+ExecStart=/opt/lunch/.venv/bin/uwsgi --ini /opt/lunch/uwsgi.ini
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
